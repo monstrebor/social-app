@@ -1,0 +1,3 @@
+Stop-Process -Id 11732 -Force
+
+taskkill /F /IM social-app.exe

@@ -213,17 +213,25 @@ export default function Home() {
                                     </div>
                                 </div>
                             </div>
-
                             <nav className="space-y-1">
                                 <p className="mb-3 px-4 text-xs font-bold uppercase tracking-wider text-gray-400">
                                     Menu
                                 </p>
+
                                 <SidebarLink icon="⌂" label="Home" active />
+
+                                <a
+                                    href="/profile"
+                                    className="flex items-center gap-4 rounded-xl px-4 py-3 text-sm font-medium text-gray-600 transition hover:bg-gray-100"
+                                >
+                                    <span className="w-5 text-center text-lg">◎</span>
+                                    My Profile
+                                </a>
+
                                 <SidebarLink icon="⌕" label="Explore" />
                                 <SidebarLink icon="♡" label="Notifications" />
                                 <SidebarLink icon="✉" label="Messages" />
                                 <SidebarLink icon="▣" label="Bookmarks" />
-                                <SidebarLink icon="◎" label="My Profile" />
                             </nav>
 
                             <div className="space-y-1 border-t border-gray-200 pt-4">
