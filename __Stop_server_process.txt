@@ -1,3 +1,19 @@
 Stop-Process -Id 11732 -Force
 
 taskkill /F /IM social-app.exe
+
+
+
+Get-CimInstance Win32_Process |
+Where-Object {
+    $_.Name -eq "social-app.exe" -or
+    $_.CommandLine -like "*cargo*social-app*"
+} |
+Select-Object ProcessId, Name, CommandLine
+
+
+
+
+Get-Process social-app -ErrorAction SilentlyContinue
+
+taskkill /F /IM social-app.exe

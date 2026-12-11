@@ -1,3 +1,4 @@
+
 use laravel::auth::{Authenticatable, RememberToken};
 use laravel::hash::PasswordHash;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
@@ -10,10 +11,18 @@ pub struct User {
     pub name: String,
     pub email: String,
     pub email_verified_at: Option<Timestamp>,
+
     #[serde(skip)]
     pub password: PasswordHash,
+
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
+
+    // Profile information
+    pub profile_photo: Option<String>,
+    pub cover_photo: Option<String>,
+    pub bio: Option<String>,
+
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

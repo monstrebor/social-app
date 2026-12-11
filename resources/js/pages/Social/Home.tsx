@@ -2,16 +2,30 @@ import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import FlashNotification from '@/components/FlashNotification';
 
+type User = {
+    id: number;
+    name: string;
+    email: string;
+    profile_photo: string | null;
+    cover_photo: string | null;
+    bio: string | null;
+};
+
 type Post = {
     id: number;
     name: string;
     username: string;
     avatar: string;
+    avatarPhoto?: string | null;
     time: string;
     content: string;
     likes: number;
     comments: number;
     liked: boolean;
+};
+
+type HomeProps = {
+    user: User;
 };
 
 const initialPosts: Post[] = [
@@ -59,20 +73,65 @@ const suggestions = [
     { name: 'Olivia Davis', username: 'oliviad', avatar: 'OD' },
 ];
 
+const trendingTopics = [
+    ['#WebDevelopment', '2.4k posts'],
+    ['#Technology', '1.8k posts'],
+    ['#Programming', '1.2k posts'],
+    ['#Community', '856 posts'],
+];
+
+function getInitials(name: string): string {
+    return (
+        name
+            .trim()
+            .split(/\s+/)
+            .filter(Boolean)
+            .map((part) => part[0])
+            .join('')
+            .slice(0, 2)
+            .toUpperCase() || 'U'
+    );
+}
+
+function getProfilePhotoUrl(photo: string | null | undefined): string | undefined {
+    if (!photo) return undefined;
+
+    // Uploaded files are stored using paths such as:
+    // users/1/profile/example.jpg
+    return `/storage/${photo.replace(/^\/+/, '')}`;
+}
+
 function Avatar({
     initials,
     size = 'normal',
+    src,
 }: {
     initials: string;
     size?: 'normal' | 'large';
+    src?: string | null;
 }) {
+    const [imageFailed, setImageFailed] = useState(false);
+
+    const imageUrl = getProfilePhotoUrl(src);
+
     return (
         <div
-            className={`flex shrink-0 items-center justify-center rounded-full bg-indigo-100 font-bold text-indigo-700 ${
-                size === 'large' ? 'h-12 w-12 text-sm' : 'h-10 w-10 text-xs'
+            className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-indigo-100 font-bold text-indigo-700 ${
+                size === 'large'
+                    ? 'h-10 w-10 text-sm sm:h-12 sm:w-12'
+                    : 'h-9 w-9 text-xs sm:h-10 sm:w-10'
             }`}
         >
-            {initials}
+            {imageUrl && !imageFailed ? (
+                <img
+                    src={imageUrl}
+                    alt="Profile picture"
+                    className="h-full w-full object-cover"
+                    onError={() => setImageFailed(true)}
+                />
+            ) : (
+                initials
+            )}
         </div>
     );
 }
@@ -81,29 +140,53 @@ function SidebarLink({
     icon,
     label,
     active = false,
+    href = '#',
 }: {
     icon: string;
     label: string;
     active?: boolean;
+    href?: string;
 }) {
     return (
-        <a
-            href="#"
-            className={`flex items-center gap-4 rounded-xl px-4 py-3 text-sm font-medium transition ${
+        <Link
+            href={href}
+            className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition sm:gap-4 sm:px-4 ${
                 active
                     ? 'bg-indigo-50 text-indigo-700'
                     : 'text-gray-500 hover:bg-gray-100 hover:text-gray-900'
             }`}
         >
-            <span className="w-5 text-center text-lg">{icon}</span>
-            {label}
-        </a>
+            <span className="w-5 shrink-0 text-center text-lg">
+                {icon}
+            </span>
+            <span>{label}</span>
+        </Link>
     );
 }
 
-export default function Home() {
+
+export default function Home({ user }: HomeProps) {
+    // Prevent the page from crashing if the backend does not provide user data.
+    if (!user) {
+        return (
+            <div className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
+                <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
+                    <h1 className="text-lg font-bold text-red-600">
+                        User data is missing
+                    </h1>
+                    <p className="mt-2 text-sm text-gray-500">
+                        The backend did not provide the authenticated user.
+                    </p>
+                </div>
+            </div>
+        );
+    }
+
     const [posts, setPosts] = useState<Post[]>(initialPosts);
     const [newPost, setNewPost] = useState('');
+
+    const initials = getInitials(user.name);
+    const username = user.email.split('@')[0] || `user${user.id}`;
 
     const toggleLike = (postId: number) => {
         setPosts((currentPosts) =>
@@ -126,9 +209,10 @@ export default function Home() {
 
         const post: Post = {
             id: Date.now(),
-            name: 'Your Name',
-            username: 'yourusername',
-            avatar: 'YN',
+            name: user.name,
+            username,
+            avatar: initials,
+            avatarPhoto: user.profile_photo,
             time: 'Just now',
             content: newPost.trim(),
             likes: 0,
@@ -140,24 +224,33 @@ export default function Home() {
         setNewPost('');
     };
 
+    const handleLogout = () => {
+        router.post('/logout');
+    };
+
     return (
         <>
             <Head title="Home" />
-<FlashNotification />
-            <div className="min-h-screen bg-gray-50 text-gray-900">
+
+            <FlashNotification />
+
+            <div className="min-h-screen overflow-x-hidden bg-gray-50 text-gray-900">
                 {/* TOP NAVBAR */}
                 <header className="sticky top-0 z-30 border-b border-gray-200 bg-white">
-                    <div className="mx-auto flex h-16 max-w-[1500px] items-center justify-between px-4 sm:px-6">
-                        <div className="flex items-center gap-3">
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-xl font-bold text-white">
+                    <div className="mx-auto flex h-16 max-w-[1500px] items-center justify-between gap-3 px-3 sm:px-6">
+                        <Link
+                            href="/home"
+                            className="flex shrink-0 items-center gap-2 sm:gap-3"
+                        >
+                            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-lg font-bold text-white sm:h-10 sm:w-10 sm:text-xl">
                                 S
                             </div>
-                            <span className="text-xl font-bold tracking-tight">
+                            <span className="text-lg font-bold tracking-tight sm:text-xl">
                                 Social<span className="text-indigo-600">App</span>
                             </span>
-                        </div>
+                        </Link>
 
-                        <div className="hidden w-full max-w-md px-8 md:block">
+                        <div className="hidden max-w-md flex-1 px-4 md:block lg:px-8">
                             <div className="flex items-center gap-3 rounded-xl bg-gray-100 px-4 py-2.5">
                                 <span className="text-gray-400">⌕</span>
                                 <input
@@ -168,68 +261,120 @@ export default function Home() {
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-3">
+                        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
                             <button
                                 type="button"
-                                className="relative flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-lg hover:bg-gray-200"
+                                className="relative flex h-9 w-9 items-center justify-center rounded-full bg-gray-100 text-lg transition hover:bg-gray-200 sm:h-10 sm:w-10"
                                 aria-label="Notifications"
                             >
                                 ♧
                                 <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-red-500" />
                             </button>
 
-                            <Avatar initials="YN" />
+                            <Link
+                                href="/profile"
+                                aria-label="My profile"
+                                className="rounded-full transition hover:ring-2 hover:ring-indigo-200"
+                            >
+                                <Avatar initials={initials} src={user.profile_photo} />
+                            </Link>
                         </div>
                     </div>
                 </header>
 
-                {/* MAIN LAYOUT */}
-                <div className="mx-auto grid max-w-[1500px] grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[240px_minmax(0,1fr)_300px]">
+                {/* MOBILE SEARCH */}
+                <div className="border-b border-gray-200 bg-white px-3 py-3 md:hidden">
+                    <div className="flex items-center gap-3 rounded-xl bg-gray-100 px-4 py-2.5">
+                        <span className="text-gray-400">⌕</span>
+                        <input
+                            type="text"
+                            placeholder="Search Social-App..."
+                            className="w-full border-0 bg-transparent text-sm outline-none placeholder:text-gray-400 focus:ring-0"
+                        />
+                    </div>
+                </div>
 
+                {/* MOBILE NAVIGATION */}
+                <nav className="sticky top-16 z-20 border-b border-gray-200 bg-white px-2 py-2 lg:hidden">
+                    <div className="mx-auto flex max-w-[1500px] items-center gap-1 overflow-x-auto">
+                        <Link
+                            href="/home"
+                            className="shrink-0 rounded-lg bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700"
+                        >
+                            ⌂ Home
+                        </Link>
+                        <Link
+                            href="/profile"
+                            className="shrink-0 rounded-lg px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100"
+                        >
+                            ◎ Profile
+                        </Link>
+                        <a
+                            href="#explore"
+                            className="shrink-0 rounded-lg px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100"
+                        >
+                            ⌕ Explore
+                        </a>
+                        <a
+                            href="#notifications"
+                            className="shrink-0 rounded-lg px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100"
+                        >
+                            ♡ Notifications
+                        </a>
+                        <button
+                            type="button"
+                            onClick={handleLogout}
+                            className="shrink-0 rounded-lg px-4 py-2 text-sm font-medium text-red-500 hover:bg-red-50"
+                        >
+                            ↪ Logout
+                        </button>
+                    </div>
+                </nav>
+
+                {/* MAIN LAYOUT */}
+                <div className="mx-auto grid max-w-[1500px] grid-cols-1 gap-4 px-3 py-4 sm:gap-6 sm:px-6 sm:py-6 lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_300px]">
                     {/* LEFT SIDEBAR */}
                     <aside className="hidden lg:block">
                         <div className="sticky top-24 space-y-6">
-                            <div className="rounded-2xl border border-gray-200 bg-white p-5">
+                            <div className="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5">
                                 <div className="flex items-center gap-3">
-                                    <Avatar initials="YN" size="large" />
+                                    <Avatar
+                                        initials={initials}
+                                        size="large"
+                                        src={user.profile_photo}
+                                    />
                                     <div className="min-w-0">
                                         <h2 className="truncate text-sm font-bold">
-                                            Your Name
+                                            {user.name}
                                         </h2>
-                                        <p className="text-xs text-gray-500">
-                                            @yourusername
+                                        <p className="truncate text-xs text-gray-500">
+                                            @{username}
                                         </p>
                                     </div>
                                 </div>
 
-                                <div className="mt-5 grid grid-cols-2 border-t border-gray-100 pt-4 text-center">
-                                    <div>
-                                        <p className="font-bold">120</p>
-                                        <p className="text-xs text-gray-500">Followers</p>
-                                    </div>
-                                    <div>
-                                        <p className="font-bold">85</p>
-                                        <p className="text-xs text-gray-500">Following</p>
+                                <div className="mt-5 border-t border-gray-100 pt-4">
+                                    <div className="grid grid-cols-2 text-center">
+                                        <div>
+                                            <p className="font-bold">120</p>
+                                            <p className="text-xs text-gray-500">Followers</p>
+                                        </div>
+                                        <div>
+                                            <p className="font-bold">85</p>
+                                            <p className="text-xs text-gray-500">Following</p>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
+
                             <nav className="space-y-1">
                                 <p className="mb-3 px-4 text-xs font-bold uppercase tracking-wider text-gray-400">
                                     Menu
                                 </p>
-
-                                <SidebarLink icon="⌂" label="Home" active />
-
-                                <a
-                                    href="/profile"
-                                    className="flex items-center gap-4 rounded-xl px-4 py-3 text-sm font-medium text-gray-600 transition hover:bg-gray-100"
-                                >
-                                    <span className="w-5 text-center text-lg">◎</span>
-                                    My Profile
-                                </a>
-
-                                <SidebarLink icon="⌕" label="Explore" />
-                                <SidebarLink icon="♡" label="Notifications" />
+                                <SidebarLink icon="⌂" label="Home" active href="/home" />
+                                <SidebarLink icon="◎" label="My Profile" href="/profile" />
+                                <SidebarLink icon="⌕" label="Explore" href="#explore" />
+                                <SidebarLink icon="♡" label="Notifications" href="#notifications" />
                                 <SidebarLink icon="✉" label="Messages" />
                                 <SidebarLink icon="▣" label="Bookmarks" />
                             </nav>
@@ -238,7 +383,7 @@ export default function Home() {
                                 <SidebarLink icon="⚙" label="Settings" />
                                 <button
                                     type="button"
-                                    onClick={() => router.post('/logout')}
+                                    onClick={handleLogout}
                                     className="flex w-full items-center gap-4 rounded-xl px-4 py-3 text-left text-sm font-medium text-red-500 transition hover:bg-red-50"
                                 >
                                     <span className="w-5 text-center text-lg">↪</span>
@@ -249,59 +394,55 @@ export default function Home() {
                     </aside>
 
                     {/* CENTER FEED */}
-                    <main className="min-w-0 space-y-6">
-
-                        {/* WELCOME MESSAGE */}
-                        <section className="rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 p-6 text-white shadow-sm sm:p-8">
+                    <main className="min-w-0 space-y-4 sm:space-y-6">
+                        <section className="rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 p-5 text-white shadow-sm sm:p-8">
                             <p className="text-sm text-indigo-100">
-                                Welcome back!
+                                Welcome back, {user.name}!
                             </p>
-                            <h1 className="mt-1 text-2xl font-bold sm:text-3xl">
+                            <h1 className="mt-1 text-xl font-bold sm:text-3xl">
                                 What's happening today?
                             </h1>
-                            <p className="mt-2 max-w-lg text-sm text-indigo-100">
-                                Connect with people, share your thoughts, and
-                                discover what's happening in your community.
+                            <p className="mt-2 max-w-lg text-sm leading-6 text-indigo-100">
+                                Connect with people, share your thoughts, and discover what's happening in your community.
                             </p>
                         </section>
 
                         {/* CREATE POST */}
-                        <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-                            <div className="flex gap-3">
-                                <Avatar initials="YN" size="large" />
-
+                        <section className="rounded-2xl border border-gray-200 bg-white p-3 shadow-sm sm:p-5">
+                            <div className="flex min-w-0 gap-2 sm:gap-3">
+                                <Avatar
+                                    initials={initials}
+                                    size="large"
+                                    src={user.profile_photo}
+                                />
                                 <div className="min-w-0 flex-1">
                                     <textarea
                                         value={newPost}
-                                        onChange={(event) =>
-                                            setNewPost(event.target.value)
-                                        }
+                                        onChange={(event) => setNewPost(event.target.value)}
                                         placeholder="What's on your mind?"
                                         rows={3}
-                                        className="w-full resize-none rounded-xl border-0 bg-gray-50 p-4 text-sm outline-none transition placeholder:text-gray-400 focus:bg-gray-100 focus:ring-2 focus:ring-indigo-100"
+                                        className="w-full resize-none rounded-xl border-0 bg-gray-50 p-3 text-sm outline-none transition placeholder:text-gray-400 focus:bg-gray-100 focus:ring-2 focus:ring-indigo-100 sm:p-4"
                                     />
-
-                                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                                        <div className="flex gap-2">
+                                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                                        <div className="flex flex-wrap gap-1 sm:gap-2">
                                             <button
                                                 type="button"
-                                                className="rounded-lg px-3 py-2 text-sm text-gray-500 hover:bg-gray-100"
+                                                className="rounded-lg px-2 py-2 text-xs text-gray-500 hover:bg-gray-100 sm:px-3 sm:text-sm"
                                             >
                                                 ▧ Photo
                                             </button>
                                             <button
                                                 type="button"
-                                                className="rounded-lg px-3 py-2 text-sm text-gray-500 hover:bg-gray-100"
+                                                className="rounded-lg px-2 py-2 text-xs text-gray-500 hover:bg-gray-100 sm:px-3 sm:text-sm"
                                             >
                                                 ☺ Feeling
                                             </button>
                                         </div>
-
                                         <button
                                             type="button"
                                             onClick={publishPost}
                                             disabled={!newPost.trim()}
-                                            className="rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+                                            className="rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40 sm:px-6 sm:text-sm"
                                         >
                                             Publish Post
                                         </button>
@@ -311,7 +452,7 @@ export default function Home() {
                         </section>
 
                         {/* FEED FILTER */}
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
                             <h2 className="text-lg font-bold">Your Feed</h2>
                             <button
                                 type="button"
@@ -325,104 +466,111 @@ export default function Home() {
                         {posts.map((post) => (
                             <article
                                 key={post.id}
-                                className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
+                                className="min-w-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm sm:p-5"
                             >
-                                <div className="flex items-start justify-between">
-                                    <div className="flex items-center gap-3">
-                                        <Avatar initials={post.avatar} />
-                                        <div>
-                                            <h3 className="text-sm font-bold">
+                                <div className="flex min-w-0 items-start justify-between gap-2">
+                                    <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                                        <Avatar
+                                            initials={post.avatar}
+                                            src={post.avatarPhoto}
+                                        />
+                                        <div className="min-w-0">
+                                            <h3 className="truncate text-sm font-bold">
                                                 {post.name}
                                             </h3>
-                                            <p className="text-xs text-gray-500">
+                                            <p className="break-words text-xs text-gray-500">
                                                 @{post.username} · {post.time}
                                             </p>
                                         </div>
                                     </div>
-
                                     <button
                                         type="button"
-                                        className="rounded-lg px-3 py-1 text-xl text-gray-400 hover:bg-gray-100"
+                                        className="shrink-0 rounded-lg px-2 py-1 text-xl text-gray-400 hover:bg-gray-100"
                                         aria-label="Post options"
                                     >
                                         ···
                                     </button>
                                 </div>
 
-                                <p className="mt-4 whitespace-pre-wrap text-sm leading-7 text-gray-700">
+                                <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-7 text-gray-700">
                                     {post.content}
                                 </p>
 
-                                <div className="mt-5 flex items-center justify-between border-b border-gray-100 pb-3 text-xs text-gray-500">
+                                <div className="mt-5 flex items-center justify-between gap-2 border-b border-gray-100 pb-3 text-xs text-gray-500">
                                     <span>♡ {post.likes} likes</span>
                                     <span>{post.comments} comments</span>
                                 </div>
 
-                                <div className="mt-2 flex items-center gap-2">
+                                <div className="mt-2 flex items-center gap-1 sm:gap-2">
                                     <button
                                         type="button"
                                         onClick={() => toggleLike(post.id)}
-                                        className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-medium transition hover:bg-gray-50 ${
-                                            post.liked
-                                                ? 'text-red-500'
-                                                : 'text-gray-500'
+                                        className={`flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl py-2.5 text-xs font-medium transition hover:bg-gray-50 sm:gap-2 sm:text-sm ${
+                                            post.liked ? 'text-red-500' : 'text-gray-500'
                                         }`}
                                     >
                                         {post.liked ? '♥' : '♡'} Like
                                     </button>
-
                                     <button
                                         type="button"
-                                        className="flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-medium text-gray-500 transition hover:bg-gray-50"
+                                        className="flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl py-2.5 text-xs font-medium text-gray-500 transition hover:bg-gray-50 sm:gap-2 sm:text-sm"
                                     >
                                         ◯ Comment
                                     </button>
-
                                     <button
                                         type="button"
-                                        className="flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-medium text-gray-500 transition hover:bg-gray-50"
+                                        className="flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl py-2.5 text-xs font-medium text-gray-500 transition hover:bg-gray-50 sm:gap-2 sm:text-sm"
                                     >
                                         ↗ Share
                                     </button>
                                 </div>
                             </article>
                         ))}
+
+                        {posts.length === 0 && (
+                            <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center">
+                                <div className="text-4xl">📝</div>
+                                <h3 className="mt-3 font-bold text-gray-900">
+                                    No posts yet
+                                </h3>
+                                <p className="mt-1 text-sm text-gray-500">
+                                    Be the first to share something with your community.
+                                </p>
+                            </div>
+                        )}
                     </main>
 
                     {/* RIGHT SIDEBAR */}
-                    <aside className="hidden xl:block">
-                        <div className="sticky top-24 space-y-6">
-
-                            {/* PEOPLE TO FOLLOW */}
-                            <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-                                <div className="mb-5 flex items-center justify-between">
+                    <aside className="hidden min-w-0 lg:col-span-2 lg:block xl:col-span-1">
+                        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 xl:sticky xl:top-24 xl:grid-cols-1">
+                            <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
+                                <div className="mb-5 flex items-center justify-between gap-2">
                                     <h2 className="font-bold">People to Follow</h2>
                                     <button
                                         type="button"
-                                        className="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                                        className="shrink-0 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
                                     >
                                         See all
                                     </button>
                                 </div>
-
                                 <div className="space-y-5">
                                     {suggestions.map((person) => (
                                         <div
                                             key={person.username}
-                                            className="flex items-center gap-3"
+                                            className="flex min-w-0 items-center gap-3"
                                         >
                                             <Avatar initials={person.avatar} />
                                             <div className="min-w-0 flex-1">
                                                 <p className="truncate text-sm font-semibold">
                                                     {person.name}
                                                 </p>
-                                                <p className="text-xs text-gray-500">
+                                                <p className="truncate text-xs text-gray-500">
                                                     @{person.username}
                                                 </p>
                                             </div>
                                             <button
                                                 type="button"
-                                                className="rounded-lg bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                                                className="shrink-0 rounded-lg bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
                                             >
                                                 Follow
                                             </button>
@@ -431,23 +579,15 @@ export default function Home() {
                                 </div>
                             </section>
 
-                            {/* TRENDING */}
-                            <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                            <section
+                                id="explore"
+                                className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5"
+                            >
                                 <h2 className="mb-4 font-bold">Trending Topics</h2>
-
                                 <div className="space-y-4">
-                                    {[
-                                        ['#WebDevelopment', '2.4k posts'],
-                                        ['#Technology', '1.8k posts'],
-                                        ['#Programming', '1.2k posts'],
-                                        ['#Community', '856 posts'],
-                                    ].map(([topic, count]) => (
-                                        <a
-                                            href="#"
-                                            key={topic}
-                                            className="block"
-                                        >
-                                            <p className="text-sm font-semibold text-indigo-600">
+                                    {trendingTopics.map(([topic, count]) => (
+                                        <a href="#" key={topic} className="block">
+                                            <p className="break-words text-sm font-semibold text-indigo-600">
                                                 {topic}
                                             </p>
                                             <p className="mt-1 text-xs text-gray-400">
@@ -458,11 +598,8 @@ export default function Home() {
                                 </div>
                             </section>
 
-                            {/* FOOTER */}
-                            <div className="px-2 text-xs leading-6 text-gray-400">
-                                <p>
-                                    About · Privacy · Terms · Help
-                                </p>
+                            <div className="px-2 text-xs leading-6 text-gray-400 lg:col-span-2 xl:col-span-1">
+                                <p>About · Privacy · Terms · Help</p>
                                 <p className="mt-2">
                                     © 2026 Social-App. All rights reserved.
                                 </p>
@@ -474,3 +611,4 @@ export default function Home() {
         </>
     );
 }
+
