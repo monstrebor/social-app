@@ -1,4 +1,3 @@
-
 use laravel::http::UploadedFile;
 use laravel::inertia::{self, Page, props};
 use laravel::model::update;

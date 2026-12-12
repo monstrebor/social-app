@@ -1,3 +1,7 @@
+mod post;
+mod post_media;
 mod user;
 
-pub use user::{User, UserFactory};
+pub use self::post::Post;
+pub use self::post_media::PostMedia;
+pub use self::user::{User, UserFactory};
