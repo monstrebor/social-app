@@ -1,7 +1,14 @@
 use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 
-use crate::http::handlers::{posts, auth, social, welcome, profile};
+use crate::http::handlers::{
+    auth,
+    comment,
+    posts,
+    profile,
+    social,
+    welcome,
+};
 
 pub fn routes(route: &mut Router) {
     // Public landing page
@@ -28,6 +35,10 @@ pub fn routes(route: &mut Router) {
     // Posts
     route.get("/posts", posts::index);
     route.post("/posts", posts::store);
+
+    // Comments
+    route.get("/posts/{post}/comments", comment::index);
+    route.post("/posts/{post}/comments", comment::store);
 
     // Fallback must come after application routes
     route

@@ -1,4 +1,6 @@
+
 import Avatar from '@/components/social/Avatar';
+import usePostComments from '@/hooks/social/usePostComments';
 
 import { getPostImageUrl } from '@/utils/social/utils';
 import type { Post } from '@/types/social/types';
@@ -12,6 +14,17 @@ export default function PostCard({
     post,
     onToggleLike,
 }: PostCardProps) {
+    const {
+        comments,
+        newComment,
+        setNewComment,
+        isLoading,
+        isSubmitting,
+        showComments,
+        toggleComments,
+        submitComment,
+    } = usePostComments(post.id);
+
     const imagePaths = post.imageUrls?.length
         ? post.imageUrls
         : post.imageUrl
@@ -110,7 +123,7 @@ export default function PostCard({
             {/* POST COUNTS */}
             <div className="mt-5 flex items-center justify-between gap-2 border-b border-gray-100 pb-3 text-xs text-gray-500">
                 <span>♡ {post.likes} likes</span>
-                <span>{post.comments} comments</span>
+                <span>{comments.length || post.comments} comments</span>
             </div>
 
             {/* POST ACTIONS */}
@@ -127,7 +140,10 @@ export default function PostCard({
 
                 <button
                     type="button"
-                    className="flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl py-2.5 text-xs font-medium text-gray-500 transition hover:bg-gray-50 sm:gap-2 sm:text-sm"
+                    onClick={toggleComments}
+                    className={`flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl py-2.5 text-xs font-medium transition hover:bg-gray-50 sm:gap-2 sm:text-sm ${
+                        showComments ? 'text-blue-600' : 'text-gray-500'
+                    }`}
                 >
                     ◯ Comment
                 </button>
@@ -139,6 +155,81 @@ export default function PostCard({
                     ↗ Share
                 </button>
             </div>
+
+            {/* COMMENTS SECTION */}
+            {showComments && (
+                <div className="mt-4 border-t border-gray-100 pt-4">
+
+                    {/* COMMENT INPUT */}
+                    <form
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            submitComment();
+                        }}
+                        className="flex items-center gap-2"
+                    >
+                        <input
+                            type="text"
+                            value={newComment}
+                            onChange={(event) =>
+                                setNewComment(event.target.value)
+                            }
+                            placeholder="Write a comment..."
+                            maxLength={2000}
+                            className="min-w-0 flex-1 rounded-full border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm outline-none transition focus:border-blue-400 focus:bg-white"
+                        />
+
+                        <button
+                            type="submit"
+                            disabled={!newComment.trim() || isSubmitting}
+                            className="rounded-full bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            {isSubmitting ? 'Posting...' : 'Post'}
+                        </button>
+                    </form>
+
+                    {/* COMMENT LIST */}
+                    <div className="mt-4 space-y-4">
+                        {isLoading ? (
+                            <p className="py-3 text-center text-sm text-gray-400">
+                                Loading comments...
+                            </p>
+                        ) : comments.length > 0 ? (
+                            comments.map((comment) => (
+                                <div
+                                    key={comment.id}
+                                    className="flex items-start gap-2"
+                                >
+                                    <Avatar
+                                        initials={comment.avatar}
+                                        src={comment.avatarPhoto}
+                                    />
+
+                                    <div className="min-w-0 flex-1 rounded-2xl bg-gray-50 px-4 py-3">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="text-sm font-semibold text-gray-900">
+                                                {comment.name}
+                                            </span>
+
+                                            <span className="text-xs text-gray-400">
+                                                {comment.time}
+                                            </span>
+                                        </div>
+
+                                        <p className="mt-1 whitespace-pre-wrap break-words text-sm text-gray-700">
+                                            {comment.content}
+                                        </p>
+                                    </div>
+                                </div>
+                            ))
+                        ) : (
+                            <p className="py-3 text-center text-sm text-gray-400">
+                                No comments yet. Be the first to comment!
+                            </p>
+                        )}
+                    </div>
+                </div>
+            )}
         </article>
     );
 }

@@ -65,7 +65,7 @@ export default function Show({ user, posts = [] }: ProfileProps) {
                 <div className="mx-auto grid max-w-6xl grid-cols-1 gap-5 px-4 py-5 sm:py-6 lg:grid-cols-5">
 
                     {/* LEFT COLUMN */}
-                    <aside className="min-w-0 space-y-5 lg:col-span-2">
+                    <aside className="min-w-0 space-y-5">
                         <ProfileIntroCard
                             user={user}
                             openBioModal={openBioModal}
@@ -77,7 +77,7 @@ export default function Show({ user, posts = [] }: ProfileProps) {
                         />
                     </aside>
 
-                    {/* RIGHT COLUMN */}
+                    {/* RIGHT COLUMN: POSTS WITH SHARED COMMENTS */}
                     <ProfilePostsSection
                         user={user}
                         posts={posts}

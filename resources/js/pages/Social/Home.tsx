@@ -1,3 +1,4 @@
+
 import { Head } from '@inertiajs/react';
 
 import FlashNotification from '@/components/FlashNotification';
@@ -90,6 +91,7 @@ export default function Home({ user, posts: initialPosts }: HomeProps) {
 
                         <FeedFilter />
 
+                        {/* Posts with shared comment functionality */}
                         <PostFeed
                             posts={posts}
                             onToggleLike={toggleLike}
