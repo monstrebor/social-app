@@ -2,19 +2,133 @@ use laravel::http::UploadedFile;
 use laravel::inertia::{self, Page, props};
 use laravel::model::update;
 use laravel::prelude::*;
+use laravel::storage;
+use serde::Serialize;
 
-use crate::models::User;
+use crate::models::{Post, PostMedia, User};
+
+#[derive(Serialize)]
+struct FeedPost {
+    id: u64,
+    name: String,
+    username: String,
+    avatar: String,
+
+    #[serde(rename = "avatarPhoto")]
+    avatar_photo: Option<String>,
+
+    #[serde(rename = "imageUrls")]
+    image_urls: Vec<String>,
+
+    time: String,
+    content: String,
+    likes: u64,
+    comments: u64,
+    liked: bool,
+}
+
+fn get_initials(name: &str) -> String {
+    let initials: String = name
+        .split_whitespace()
+        .filter_map(|part| part.chars().next())
+        .take(2)
+        .flat_map(char::to_uppercase)
+        .collect();
+
+    if initials.is_empty() {
+        "U".to_string()
+    } else {
+        initials
+    }
+}
 
 // Display the authenticated user's profile
-pub async fn show(Authenticated(user): Authenticated<User>) -> Page {
-    tracing::debug!(
+pub async fn show(
+    Authenticated(user): Authenticated<User>,
+) -> laravel::Result<Page> {
+    tracing::info!(
         user_id = user.id,
-        "Displaying user profile"
+        "Loading user profile and posts"
     );
 
-    inertia::render("Profile/Show", props! {
+    // Retrieve only posts created by the authenticated user.
+    let database_posts = Post::query()
+        .filter(Post::user_id.eq(user.id))
+        .order_by(Post::created_at.desc())
+        .get()
+        .await?;
+
+    // DEBUG: Check how many posts were retrieved.
+    tracing::info!(
+        profile_user_id = user.id,
+        retrieved_posts = database_posts.len(),
+        "PROFILE DEBUG: Posts retrieved from database"
+    );
+
+    for post in &database_posts {
+        tracing::info!(
+            post_id = post.id,
+            post_user_id = post.user_id,
+            "PROFILE DEBUG: Retrieved post"
+        );
+    }
+
+    let mut profile_posts = Vec::new();
+
+    for post in database_posts {
+        let media_records = PostMedia::query()
+            .filter(PostMedia::post_id.eq(post.id))
+            .get()
+            .await?;
+
+        let mut image_urls = Vec::new();
+
+        for media in media_records {
+            let url = storage::disk("public")?
+                .url(&media.file_path)
+                .await?;
+
+            image_urls.push(url);
+        }
+
+        let username = user
+            .email
+            .split('@')
+            .next()
+            .unwrap_or("user")
+            .to_string();
+
+        profile_posts.push(FeedPost {
+            id: post.id,
+            name: user.name.clone(),
+            username,
+            avatar: get_initials(&user.name),
+            avatar_photo: user.profile_photo.clone(),
+            image_urls,
+            time: "Recently".to_string(),
+            content: post.content.unwrap_or_default(),
+            likes: 0,
+            comments: 0,
+            liked: false,
+        });
+    }
+
+    tracing::info!(
+        user_id = user.id,
+        post_count = profile_posts.len(),
+        "User profile posts loaded"
+    );
+
+    // DEBUG: Check the final data sent to React.
+    tracing::info!(
+        posts_sent_to_frontend = profile_posts.len(),
+        "PROFILE DEBUG: Sending posts through Inertia"
+    );
+
+    Ok(inertia::render("Profile/Show", props! {
         "user" => &user,
-    })
+        "posts" => &profile_posts,
+    }))
 }
 
 // Display the edit profile form
